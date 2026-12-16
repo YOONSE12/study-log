@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 대결 방: 코드를 아는 사람만 열어 볼 수 있어요(방 목록은 못 봐요).
+    match /rooms/{roomId} {
+      allow get: if request.auth != null;
+      allow create: if request.auth != null
+        && roomId.size() == 6
+        && request.resource.data.createdBy == request.auth.uid;
+
+      // 방에 들어온 사람: 방 안 사람은 모두 볼 수 있고, 자기 줄만 쓰고 지울 수 있어요.
+      match /members/{uid} {
+        allow read: if request.auth != null;
+        allow delete: if request.auth != null && request.auth.uid == uid;
+        allow create, update: if request.auth != null
+          && request.auth.uid == uid
+          && exists(/databases/$(database)/documents/rooms/$(roomId))
+          && request.resource.data.nick is string
+          && request.resource.data.nick.size() > 0
+          && request.resource.data.nick.size() <= 12
+          && request.resource.data.subject is string
+          && request.resource.data.subject.size() <= 40
+          && request.resource.data.today is number
+          && request.resource.data.today >= 0
+          && request.resource.data.today <= 86400000
+          && request.resource.data.week is number
+          && request.resource.data.week >= 0
+          && request.resource.data.week <= 604800000;
+      }
+    }
+  }
+}
